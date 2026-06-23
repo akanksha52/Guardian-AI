@@ -49,27 +49,50 @@ real services; without them, it runs fully offline. **The demo never breaks on s
 | Prompt injection | Azure AI Content Safety – Prompt Shields | Pattern / heuristic detector |
 | PII & secrets | Microsoft Presidio | Regex detector |
 | Reasoning / explanation | Azure OpenAI | Deterministic template |
+## Getting started (new contributor — start here)
 
-## Quick start
+**Prerequisites:** Python **3.10+** (developed on 3.14), and `git`. No cloud account or API keys are required — Guardian runs fully offline using local fallbacks.
 
 ```powershell
-# 1. Create environment
+# 1. Get the code
+git clone https://github.com/<your-username>/Guardian.git
+cd Guardian
+
+# 2. Create and activate a virtual environment (Windows PowerShell)
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
+#   macOS/Linux:  python3 -m venv .venv && source .venv/bin/activate
+
+# 3. Install dependencies
 pip install -r requirements.txt
 
-# 2. (Optional) enable Azure services
-copy .env.example .env   # then fill in keys; otherwise local fallback is used
+# 4. Sanity-check everything works (should print 54 passed)
+python -m pytest -q
 
-# 3. Run the 10-scenario proof (no Azure needed)
-python -m demo.run_scenarios
-
-# 4. Launch the live demo UI
+# 5. Launch the app  ⚠️ use `streamlit run`, NOT `python ui/app.py`
 streamlit run ui/app.py
-
-# 5. Run the real MCP firewall (agent is physically intercepted)
-python -m demo.agent
 ```
+
+The UI opens at **http://localhost:8501**. In the sidebar, pick **🛡️ Agent Firewall**, click **🧹 Reset demo**, then click a scenario button (or `INC-4821`) and press **🛡️ Run Guardian Check**.
+
+### Run without the UI (CLI)
+```powershell
+python -m demo.soc_agent          # a real SOC agent proposes actions -> Guardian decides
+python -m demo.external_benchmark # 48-scenario red-team benchmark + report
+python -m demo.run_scenarios      # 11 built-in scenarios: expected vs actual
+python -m demo.agent              # MCP firewall: the agent is intercepted at the tool-call boundary
+```
+
+### (Optional) enable Azure services
+```powershell
+copy .env.example .env   # fill in keys; without them, Guardian uses local fallbacks
+```
+
+### Troubleshooting
+- **`streamlit` is not recognized** → you're not in the venv. Run `.\.venv\Scripts\Activate.ps1`, or use `.\.venv\Scripts\python.exe -m streamlit run ui/app.py`.
+- **The app shows nothing / weird warnings when you run `python ui/app.py`** → Streamlit apps must be launched with `streamlit run ui/app.py`.
+- **Audit Ledger shows "BROKEN"** → it's reading an old database. Click **🧹 Reset demo** in the sidebar (or delete `guardian.db`) and re-run.
+- **Port 8501 in use** → `streamlit run ui/app.py --server.port 8502`.
 
 ## How to run the hackathon demo
 
