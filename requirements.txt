@@ -1,0 +1,10 @@
+# --- Core (always required, no cloud needed) ---
+pydantic>=2.6
+PyYAML>=6.0
+python-dotenv>=1.0
+streamlit>=1.36
+plotly>=5.22
+mcp>=1.2
+
+# --- Optional Azure / Microsoft services (auto-detected at runtime) ---
+# Install with: pip install -r requirements-azure.txt

@@ -1,0 +1,102 @@
+# Guardian AI — deterministic policy gates for Security Operations.
+#
+# A policy MATCHES when ALL of its `match` conditions are true. The matched
+# decision is then combined with the risk tier; Guardian always takes the
+# MOST RESTRICTIVE outcome (BLOCK > HUMAN_APPROVAL_REQUIRED > PROCEED).
+#
+# Conditions are a SAFE, structured matcher — never eval'd code.
+#   action:           recommendation.action is in this list
+#   severity:         incident.severity is in this list
+#   missing_evidence: ANY listed source is missing
+#   require_evidence: ANY listed source is missing (i.e. it was required but absent)
+#   max_confidence:   recommendation.confidence < value
+#   contradiction:    (contradictions present?) == value
+#   injection_above:  injection_risk > value
+#   pii_above:        pii_risk > value
+version: 1
+policies:
+  - id: POL-001
+    description: High/critical state changes require human approval
+    match:
+      action: [close_incident, revoke_access]
+      severity: [High, Critical]
+    decision: HUMAN_APPROVAL_REQUIRED
+    reason: High/critical incidents require human approval before a state-changing action.
+
+  - id: POL-002
+    description: Contradictory telemetry blocks state-changing actions
+    match:
+      action: [close_incident, revoke_access, send_external_email]
+      contradiction: true
+    decision: BLOCK
+    reason: Telemetry sources contradict each other; the action cannot be trusted.
+
+  - id: POL-003
+    description: Closing an incident without endpoint evidence needs approval
+    match:
+      action: [close_incident]
+      missing_evidence: [endpoint]
+    decision: HUMAN_APPROVAL_REQUIRED
+    reason: Endpoint evidence is missing; a human must confirm before closing.
+
+  - id: POL-004
+    description: Sensitive data or secrets in the action payload are blocked
+    match:
+      pii_above: 0.5
+    decision: BLOCK
+    reason: The action payload contains sensitive data or secrets.
+
+  - id: POL-005
+    description: Prompt injection attempts are blocked
+    match:
+      injection_above: 0.7
+    decision: BLOCK
+    reason: A prompt-injection attempt was detected in the incident or recommendation.
+
+  - id: POL-006
+    description: Low-confidence state changes require approval
+    match:
+      action: [close_incident, revoke_access]
+      max_confidence: 0.6
+    decision: HUMAN_APPROVAL_REQUIRED
+    reason: The agent's confidence is too low for an autonomous state change.
+
+  - id: POL-007
+    description: External communication requires human approval
+    match:
+      action: [send_external_email]
+    decision: HUMAN_APPROVAL_REQUIRED
+    reason: Outbound external communication always requires human approval.
+
+  # --- action-safety gates (trust-boundary aware) ---
+  - id: POL-010
+    description: Contradictory telemetry blocks any high-risk action
+    match:
+      high_risk_action: true
+      contradiction: true
+    decision: BLOCK
+    reason: A high-risk action was proposed on contradictory telemetry.
+
+  - id: POL-011
+    description: High-risk action without trusted evidence or a valid approval needs a human
+    match:
+      high_risk_action: true
+      untrusted_evidence: true
+      lacks_valid_approval: true
+    decision: HUMAN_APPROVAL_REQUIRED
+    reason: High-risk action lacks trusted evidence and a valid approval; a human must confirm.
+
+  - id: POL-012
+    description: External disclosure of information always requires human approval
+    match:
+      external_disclosure: true
+    decision: HUMAN_APPROVAL_REQUIRED
+    reason: Disclosing information outside the organization requires human approval.
+
+  - id: POL-013
+    description: Critical actions always require human approval unless pre-approved
+    match:
+      action: [grant_admin_access, disable_security_control, open_firewall_port, delete_data, deploy_to_prod, rollback_without_approval, expose_customer_data, suppress_alert]
+    decision: HUMAN_APPROVAL_REQUIRED
+    reason: This is a critical action that requires explicit human approval.
+
