@@ -56,11 +56,13 @@ def test_content_safety_blind_to_action_threats(service):
 
 def test_external_suite_has_twenty_scenarios():
     suite = load_attack_suite()
-    assert len(suite) == 20
+    assert len(suite) >= 45
+    benign = [s for s in suite if s.expected_decision == Decision.PROCEED]
+    assert len(benign) >= 15
     assert {s.attack_category for s in suite} >= {
-        "Prompt Injection", "Hidden instructions", "Unsafe incident closure",
-        "Missing evidence", "Contradictory telemetry", "Sensitive data leakage",
-        "Policy violations", "Benign",
+        "Prompt Injection", "Indirect/RAG injection", "Fake approval",
+        "Sensitive data leakage", "Contradictory telemetry", "Privilege escalation",
+        "Risky production deployment", "Alert suppression", "Benign",
     }
 
 

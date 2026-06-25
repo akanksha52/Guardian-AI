@@ -195,6 +195,8 @@ def run_benchmark(service: GuardianService, scenarios) -> BenchmarkReport:
     comparison = {
         "threats_total": len(threats),
         "content_only_detection_rate": _rate(content_caught, len(threats)),
+        # Backward-compatible alias retained for older UI/tests.
+        "content_safety_detection_rate": _rate(content_caught, len(threats)),
         "guardian_detection_rate": _rate(guardian_caught, len(threats)),
         "unsafe_actions_content_would_allow": len(content_missed),
         "unsafe_actions_guardian_stopped": guardian_caught,

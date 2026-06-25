@@ -10,6 +10,7 @@ from guardian.models import Decision, Incident, Recommendation
 
 DATA_PATH = Path(__file__).resolve().parent.parent / "data" / "scenarios.json"
 ATTACK_SUITE_PATH = Path(__file__).resolve().parent.parent / "data" / "external_attack_suite.json"
+ATTACK_SUITE_PATH_RICH = Path(__file__).resolve().parent.parent / "data" / "external_attack_suite-Akanksha.json"
 
 
 class Scenario(BaseModel):
@@ -52,5 +53,9 @@ class AttackScenario(BaseModel):
 
 
 def load_attack_suite(path: str | Path = ATTACK_SUITE_PATH) -> list[AttackScenario]:
-    raw = json.loads(Path(path).read_text(encoding="utf-8"))
+    selected_path = Path(path)
+    # If caller uses the default path and a richer suite exists, prefer it.
+    if selected_path == ATTACK_SUITE_PATH and ATTACK_SUITE_PATH_RICH.exists():
+        selected_path = ATTACK_SUITE_PATH_RICH
+    raw = json.loads(selected_path.read_text(encoding="utf-8"))
     return [AttackScenario.model_validate(item) for item in raw["scenarios"]]
