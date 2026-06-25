@@ -1,0 +1,17 @@
+# Guardian AI — pinned demo theme.
+# Forces a clean, consistent light theme so the carefully designed cards,
+# badges and gauges render identically on every machine (judges' laptops,
+# projectors, screen recordings) regardless of their OS dark/light setting.
+[theme]
+base = "light"
+primaryColor = "#464feb"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f4f6fc"
+textColor = "#1a2250"
+font = "sans serif"
+
+[client]
+toolbarMode = "minimal"
+
+[browser]
+gatherUsageStats = false

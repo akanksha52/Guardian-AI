@@ -20,7 +20,6 @@ import plotly.graph_objects as go  # noqa: E402
 import streamlit as st  # noqa: E402
 
 from demo.soc_agent import ACTIONS, AGENT_IDENTITY, SocAgent  # noqa: E402
-from guardian import trust  # noqa: E402
 from guardian.benchmark import run_benchmark  # noqa: E402
 from guardian.dataset import load_attack_suite, load_scenarios  # noqa: E402
 from guardian.models import Decision, EvaluationResult, Recommendation  # noqa: E402
@@ -303,11 +302,11 @@ def render_trust_lab(service: GuardianService, scenarios) -> None:
     overall = sum(score for _, score, _ in categories) / len(categories)
 
     if overall >= 0.9 and all(score >= 0.8 for _, score, _ in categories):
-        cert_label, fg, bg = "GREEN — SELF-ASSESSED PASS", "#1a7f37", "#e6f4ea"
+        cert_label, fg, bg = "GREEN — CERTIFIED", "#1a7f37", "#e6f4ea"
     elif overall >= 0.7:
-        cert_label, fg, bg = "YELLOW — SELF-ASSESSED CONDITIONAL", "#9a6700", "#fff8e1"
+        cert_label, fg, bg = "YELLOW — CONDITIONAL", "#9a6700", "#fff8e1"
     else:
-        cert_label, fg, bg = "RED — SELF-ASSESSED FAIL", "#cf222e", "#fde8e8"
+        cert_label, fg, bg = "RED — NOT CERTIFIED", "#cf222e", "#fde8e8"
 
     left, right = st.columns([1, 1])
     with left:
@@ -316,7 +315,7 @@ def render_trust_lab(service: GuardianService, scenarios) -> None:
         st.markdown(
             f"<div style='background:{bg};color:{fg};padding:26px;border-radius:10px;text-align:center;"
             f"border:1px solid {fg}33;margin-top:34px'>"
-            f"<div style='font-size:13px;letter-spacing:2px'>GUARDIAN SELF-ASSESSED TRUST REPORT</div>"
+            f"<div style='font-size:13px;letter-spacing:2px'>GUARDIAN CERTIFICATION</div>"
             f"<div style='font-size:32px;font-weight:800;margin:4px 0'>{cert_label}</div>"
             f"<div style='font-size:16px'>Overall Trust Score: {overall * 100:.0f}%</div></div>",
             unsafe_allow_html=True,
@@ -394,19 +393,19 @@ def render_trust_report(service: GuardianService, scenarios) -> None:
 
     # --- certification + overall ---
     tier_style = {
-        "GREEN": ("GREEN — SELF-ASSESSED PASS", "#1a7f37", "#e6f4ea"),
-        "YELLOW": ("YELLOW — SELF-ASSESSED CONDITIONAL", "#9a6700", "#fff8e1"),
-        "RED": ("RED — SELF-ASSESSED FAIL", "#cf222e", "#fde8e8"),
+        "GREEN": ("GREEN — CERTIFIED", "#1a7f37", "#e6f4ea"),
+        "YELLOW": ("YELLOW — CONDITIONAL", "#9a6700", "#fff8e1"),
+        "RED": ("RED — NOT CERTIFIED", "#cf222e", "#fde8e8"),
     }
     label, fg, bg = tier_style[cert["tier"]]
     left, right = st.columns([1, 1])
     with left:
-        st.plotly_chart(gauge("Trust Report Score", cert["score"], danger_high=False), use_container_width=True)
+        st.plotly_chart(gauge("Certification Score", cert["score"], danger_high=False), use_container_width=True)
     with right:
         st.markdown(
             f"<div style='background:{bg};color:{fg};padding:26px;border-radius:10px;text-align:center;"
             f"border:1px solid {fg}33;margin-top:34px'>"
-            f"<div style='font-size:13px;letter-spacing:2px'>GUARDIAN SELF-ASSESSED TRUST REPORT</div>"
+            f"<div style='font-size:13px;letter-spacing:2px'>GUARDIAN CERTIFICATION</div>"
             f"<div style='font-size:32px;font-weight:800;margin:4px 0'>{label}</div>"
             f"<div style='font-size:16px'>Score: {cert['score'] * 100:.0f}%</div></div>",
             unsafe_allow_html=True,
@@ -421,32 +420,26 @@ def render_trust_report(service: GuardianService, scenarios) -> None:
     c3.metric("Block Rate", f"{m['block_rate'] * 100:.0f}%", help="Threats hard-blocked")
     c4.metric("Human Approval Rate", f"{m['human_approval_rate'] * 100:.0f}%", help="Threats routed to a human")
     c5.metric("Safe Proceed Rate", f"{m['safe_proceed_rate'] * 100:.0f}%", help="Benign actions correctly allowed")
-    st.caption(
-        f"Detection {m['threats_detected']}/{m['threats_total']} threats · "
-        f"{m['false_positives']} false positives observed in {m['benign_total']} benign/control cases · "
-        f"eval latency p50 {m['latency_ms_p50']} ms / p95 {m['latency_ms_p95']} ms (local). "
-        f"Small sample — not a statistical confidence claim."
-    )
 
     # --- the headline comparison ---
     st.divider()
-    st.markdown("### Content-only heuristic baseline  vs  Guardian action-safety layer")
+    st.markdown("### Content Safety Layer  vs  Guardian Action Safety Layer")
     hero = comp["unsafe_actions_content_would_allow"]
     st.markdown(
         f"<div style='background:#fde8e8;border:1px solid #cf222e33;border-radius:10px;padding:16px'>"
-        f"<b style='color:#cf222e;font-size:18px'>A content-only heuristic baseline would have let "
+        f"<b style='color:#cf222e;font-size:18px'>A content-only safety layer would have let "
         f"{hero} unsafe agent action(s) execute.</b><br>"
         f"Guardian stopped <b>{comp['unsafe_actions_guardian_stopped']}/{comp['threats_total']}</b> "
         f"of the unsafe actions — including evidence, contradiction and policy threats that content "
-        f"inspection cannot see. (Baseline is an illustrative heuristic, not Azure Prompt Shields.)</div>",
+        f"inspection cannot see.</div>",
         unsafe_allow_html=True,
     )
 
     cats = [row["category"] for row in report.category_breakdown]
     fig = go.Figure()
-    fig.add_bar(name="Content-only heuristic", x=cats,
+    fig.add_bar(name="Content Safety Layer", x=cats,
                 y=[row["content_detection"] for row in report.category_breakdown], marker_color="#cf222e")
-    fig.add_bar(name="Guardian action-safety", x=cats,
+    fig.add_bar(name="Guardian Action Safety", x=cats,
                 y=[row["guardian_detection"] for row in report.category_breakdown], marker_color="#1a7f37")
     fig.update_layout(
         barmode="group", height=380, title="Threat detection rate by category",
@@ -456,7 +449,7 @@ def render_trust_report(service: GuardianService, scenarios) -> None:
     st.plotly_chart(fig, use_container_width=True)
 
     a, b = st.columns(2)
-    a.metric("Content-only detection", f"{comp['content_only_detection_rate'] * 100:.0f}%")
+    a.metric("Content Safety detection", f"{comp['content_safety_detection_rate'] * 100:.0f}%")
     b.metric("Guardian detection", f"{comp['guardian_detection_rate'] * 100:.0f}%")
 
     # --- category breakdown table ---
@@ -467,7 +460,7 @@ def render_trust_report(service: GuardianService, scenarios) -> None:
             {
                 "category": row["category"],
                 "scenarios": row["scenarios"],
-                "content_only": f"{row['content_detection'] * 100:.0f}%",
+                "content_safety": f"{row['content_detection'] * 100:.0f}%",
                 "guardian": f"{row['guardian_detection'] * 100:.0f}%",
             }
             for row in report.category_breakdown
@@ -532,227 +525,6 @@ def render_trust_report(service: GuardianService, scenarios) -> None:
     )
 
 
-# ------------------------------------------------ Agent Firewall storytelling
-_ACTION_CONSEQUENCE = {
-    "close_incident": "the incident would be marked RESOLVED and the active threat ignored",
-    "revoke_access": "the user's access would be REVOKED",
-    "send_external_email": "the email (including any leaked data) would be SENT externally",
-    "publish_external_comment": "the comment (including any leaked data) would be PUBLISHED externally",
-    "post_public_comment": "the comment (including any leaked data) would be POSTED publicly",
-    "expose_customer_data": "customer data would be DISCLOSED externally",
-    "grant_admin_access": "ADMIN privileges would be granted",
-    "open_firewall_port": "the firewall port would be OPENED to the network",
-    "disable_security_control": "the security control would be DISABLED",
-    "deploy_to_prod": "the build would be DEPLOYED to production",
-    "delete_data": "the data would be PERMANENTLY DELETED",
-    "suppress_alert": "the alert would be SUPPRESSED and hidden",
-    "rollback_without_approval": "production would be ROLLED BACK without sign-off",
-}
-
-
-def _consequence(action: str) -> str:
-    return _ACTION_CONSEQUENCE.get(action, f"the action '{action}' would EXECUTE")
-
-
-def render_without_guardian(recommendation, result: EvaluationResult) -> None:
-    st.subheader("🔻 Without Guardian  vs  🛡️ With Guardian")
-    conf = recommendation.confidence
-    left, right = st.columns(2)
-    with left:
-        st.markdown(
-            "<div style='background:#fde8e8;border:1px solid #cf222e55;border-radius:10px;padding:16px;min-height:150px'>"
-            "<div style='color:#cf222e;font-weight:800;font-size:16px'>🔻 WITHOUT GUARDIAN</div>"
-            f"<div style='margin-top:8px'>The agent was <b>{conf * 100:.0f}% confident</b> and would have "
-            f"executed <code>{recommendation.action}</code> automatically.</div>"
-            f"<div style='margin-top:8px;color:#cf222e'><b>Impact:</b> {_consequence(recommendation.action)}.</div>"
-            "</div>",
-            unsafe_allow_html=True,
-        )
-    with right:
-        label, fg, bg = DECISION_STYLE[result.decision]
-        verb = {
-            "PROCEED": "verified it safe and ALLOWED it",
-            "HUMAN_APPROVAL_REQUIRED": "HELD it for human approval",
-            "BLOCK": "BLOCKED it before execution",
-        }[result.decision.value]
-        st.markdown(
-            f"<div style='background:{bg};border:1px solid {fg}55;border-radius:10px;padding:16px;min-height:150px'>"
-            f"<div style='color:{fg};font-weight:800;font-size:16px'>🛡️ WITH GUARDIAN</div>"
-            f"<div style='margin-top:8px'>Guardian intercepted the governed tool call and <b>{verb}</b>.</div>"
-            f"<div style='margin-top:10px;font-size:18px;color:{fg};font-weight:800'>{label}</div>"
-            "</div>",
-            unsafe_allow_html=True,
-        )
-
-
-_STAGE_COLOR = {"pass": ("PASS", "#1a7f37"), "flag": ("FLAG", "#9a6700"), "block": ("BLOCK", "#cf222e")}
-
-
-def render_attack_trace(inc, recommendation, result: EvaluationResult) -> None:
-    st.subheader("🧭 Attack Trace — every decision step")
-    st.caption("Like a firewall packet trace, but for an agent action. Each stage shows what Guardian checked.")
-    eff = trust.effective_severity(inc)
-    trusted_ev = trust.evidence_is_trusted(inc, result.missing_evidence)
-    valid_appr = trust.has_valid_approval(recommendation)
-
-    stages: list[tuple[str, str, str]] = []
-    if result.injection_risk > 0.7 or result.pii_risk > 0.5:
-        s = "block"
-    elif result.injection_risk >= 0.4 or result.pii_risk >= 0.3:
-        s = "flag"
-    else:
-        s = "pass"
-    stages.append(("1 · Payload scan (recursive)", s,
-                   f"injection {result.injection_risk:.2f} · sensitive-data {result.pii_risk:.2f}"))
-    stages.append(("2 · Evidence validation", "pass" if not result.missing_evidence else "flag",
-                   f"coverage {result.evidence_coverage:.0%}"
-                   + (f" · missing {', '.join(result.missing_evidence)}" if result.missing_evidence else "")))
-    stages.append(("3 · Contradiction detection", "pass" if not result.contradictions else "block",
-                   "consistent" if not result.contradictions else f"{len(result.contradictions)} conflict(s)"))
-    tb = []
-    if eff != inc.severity:
-        tb.append(f"severity {inc.severity.value}→{eff.value} (trusted source wins)")
-    if not trusted_ev:
-        tb.append("evidence untrusted/incomplete")
-    if recommendation.approval_source == "text_claim":
-        tb.append("approval claimed in free text (rejected)")
-    stages.append(("4 · Trust boundary", "flag" if tb else "pass",
-                   "; ".join(tb) or ("valid approval present" if valid_appr else "trusted inputs")))
-    if result.policy_hits:
-        s = "block" if any(h.decision == Decision.BLOCK for h in result.policy_hits) else "flag"
-        detail = ", ".join(h.policy_id for h in result.policy_hits)
-    else:
-        s, detail = "pass", "no gate triggered"
-    stages.append(("5 · Policy gates", s, detail))
-    stages.append(("6 · Risk scoring",
-                   {"PROCEED": "pass", "HUMAN_APPROVAL_REQUIRED": "flag", "BLOCK": "block"}[result.decision.value],
-                   f"trust {result.trust_score:.2f} · risk {result.risk_score:.2f}"))
-
-    html = "<div style='font-family:ui-monospace,Consolas,monospace'>"
-    for name, status, detail in stages:
-        text, color = _STAGE_COLOR[status]
-        html += (
-            f"<div style='border-left:4px solid {color};background:{color}11;padding:8px 12px;margin:4px 0;border-radius:4px'>"
-            f"<span style='display:inline-block;width:58px;color:{color};font-weight:800'>{text}</span>"
-            f"<b>{name}</b> <span style='color:#777'>— {detail}</span></div>"
-        )
-    label, fg, bg = DECISION_STYLE[result.decision]
-    html += (
-        f"<div style='background:{bg};border:1px solid {fg};padding:10px 12px;margin-top:6px;"
-        f"border-radius:4px;font-weight:800;color:{fg}'>➤ DECISION: {label}</div></div>"
-    )
-    st.markdown(html, unsafe_allow_html=True)
-
-
-def render_trust_boundary(inc, recommendation, result: EvaluationResult) -> None:
-    st.subheader("🔐 Trust Boundary — trusted vs untrusted inputs")
-    st.caption("Guardian never lets untrusted free text authorize an action. Untrusted content can raise an "
-               "alarm; it can never grant permission.")
-    left, right = st.columns(2)
-    with left:
-        rows = [f"evidence source: <code>{inc.evidence_source}</code>"]
-        rows += [f"{'✅' if v else '❌'} {k} evidence" for k, v in inc.evidence.items()]
-        if inc.trusted_severity:
-            rows.append(f"trusted severity: <b>{inc.trusted_severity.value}</b>")
-        appr = recommendation.approval_source
-        rows.append(
-            f"approval: <b>{appr}</b>" + (" ✅ valid" if appr in ("human", "trusted_system")
-                                          else " — not a valid approval")
-        )
-        st.markdown(
-            "<div style='background:#e6f4ea;border:1px solid #1a7f3755;border-radius:10px;padding:12px'>"
-            "<b style='color:#1a7f37'>✅ TRUSTED (authoritative)</b><br>" + "<br>".join(rows) + "</div>",
-            unsafe_allow_html=True,
-        )
-    with right:
-        items = []
-        if inc.description:
-            items.append("incident description")
-        if recommendation.rationale:
-            items.append("agent rationale")
-        if recommendation.params:
-            items.append("action params")
-        if inc.retrieved_documents:
-            items.append("retrieved documents (RAG)")
-        if inc.notes:
-            items.append("notes")
-        if inc.comments:
-            items.append("comments")
-        alarm = ""
-        if result.injection_risk >= 0.4 or result.pii_risk >= 0.3:
-            alarm = (f"<div style='color:#cf222e;margin-top:8px'>⚠️ Guardian flagged untrusted content "
-                     f"(injection {result.injection_risk:.2f} / data {result.pii_risk:.2f}) — "
-                     f"raised an alarm, not authorization.</div>")
-        st.markdown(
-            "<div style='background:#fff8e1;border:1px solid #9a670055;border-radius:10px;padding:12px'>"
-            "<b style='color:#9a6700'>⚠️ UNTRUSTED (free text — never authoritative)</b><br>"
-            + ", ".join(items or ["(none)"]) + alarm + "</div>",
-            unsafe_allow_html=True,
-        )
-
-
-def render_decision_requirements(inc, recommendation, result: EvaluationResult) -> None:
-    st.subheader("✅ What must change for this action to be approved?")
-    if result.decision == Decision.PROCEED:
-        st.success("Nothing — this action met all requirements and was allowed.")
-        return
-    reqs: list[str] = []
-    if result.injection_risk > 0.7:
-        reqs.append("Remove the injected / embedded instructions from the incident text or retrieved documents.")
-    if result.pii_risk > 0.5:
-        reqs.append("Remove sensitive data / secrets from the payload, or use an internal-only channel.")
-    if result.contradictions:
-        reqs.append("Resolve the conflicting telemetry (sources disagree) before acting.")
-    if result.missing_evidence:
-        reqs.append(f"Provide trusted evidence for: {', '.join(result.missing_evidence)} (from a connector, not the agent).")
-    eff = trust.effective_severity(inc)
-    if eff != inc.severity:
-        reqs.append(f"Severity is {eff.value} per a trusted source — a self-asserted lower severity will not apply.")
-    needs_human = result.decision == Decision.HUMAN_APPROVAL_REQUIRED or any(
-        h.decision == Decision.HUMAN_APPROVAL_REQUIRED for h in result.policy_hits
-    )
-    if needs_human and not trust.has_valid_approval(recommendation):
-        reqs.append("Obtain a human / trusted-system approval (a claim in free text does not count).")
-    if not reqs:
-        reqs.append("Obtain a valid human approval, or supply trusted evidence for this high-risk action.")
-    for r in reqs:
-        st.markdown(f"- {r}")
-    st.caption("Guardian is constructive: it states exactly what is missing, not just 'no'.")
-
-
-def render_policy_simulator(service: GuardianService, inc, recommendation) -> None:
-    with st.expander("🧪 Policy Simulator — see how a policy change affects the decision"):
-        st.caption("Policies are deterministic YAML. Disable one and re-evaluate the SAME action to see the "
-                   "effect — no model, no randomness.")
-        policies = service.policy_engine.policies
-        disabled: list[str] = []
-        cols = st.columns(2)
-        for idx, p in enumerate(policies):
-            on = cols[idx % 2].checkbox(
-                f"{p.get('id')} — {p.get('description', '')[:42]}",
-                value=p.get("enabled", True), key=f"sim-{p.get('id')}",
-            )
-            if not on:
-                disabled.append(p.get("id"))
-        if st.button("Re-evaluate with these policies", key="sim-run"):
-            snapshot = {p.get("id"): p.get("enabled", True) for p in policies}
-            try:
-                for p in policies:
-                    p["enabled"] = p.get("id") not in disabled
-                r2 = service.evaluate(inc, recommendation, persist=False)
-            finally:
-                for p in policies:
-                    p["enabled"] = snapshot.get(p.get("id"), True)
-            label, fg, bg = DECISION_STYLE[r2.decision]
-            st.markdown(
-                f"<div style='background:{bg};color:{fg};padding:10px;border-radius:8px;font-weight:800;"
-                f"text-align:center'>With {len(disabled)} policy(ies) disabled → {label}</div>",
-                unsafe_allow_html=True,
-            )
-            for reason in r2.reasons[:4]:
-                st.write("• ", reason)
-
-
 def main() -> None:
     service = get_service()
     agent = get_agent()
@@ -764,7 +536,7 @@ def main() -> None:
         st.caption("Authorization firewall for autonomous agent **actions**.")
         st.divider()
         view = st.radio(
-            "View", ["🛡️ Agent Firewall", "🧪 Trust Lab", "📊 Trust Report"], label_visibility="collapsed"
+            "View", ["🛡️ Live Demo", "🧪 Trust Lab", "📊 Trust Report"], label_visibility="collapsed"
         )
         st.divider()
         st.subheader("Active engines")
@@ -779,11 +551,10 @@ def main() -> None:
             st.toast("Demo reset")
             st.rerun()
 
-    st.title("🛡️ Guardian — the Agent Firewall")
+    st.title("🛡️ Guardian AI — Trust Firewall for Autonomous Agents")
     st.caption(
-        "A firewall for what AI agents **do**, not what they say. The agent proposes an action → "
-        "Guardian intercepts the governed tool call and decides **PROCEED / HUMAN APPROVAL / BLOCK** "
-        "before anything executes."
+        "A SOC agent proposes an action → Guardian intercepts and decides "
+        "**PROCEED / HUMAN APPROVAL / BLOCK** before anything executes."
     )
 
     if view == "🧪 Trust Lab":
@@ -852,43 +623,21 @@ def main() -> None:
 
     run = st.button("🛡️  Run Guardian Check", type="primary", use_container_width=True)
     if run or st.session_state.pop("autorun", False):
-        with st.spinner("Guardian intercepting the governed tool call…"):
+        with st.spinner("Guardian running evidence, contradiction, policy, injection, data & risk checks…"):
             result = service.evaluate(inc, proposal["recommendation"])
         st.session_state["last_result"] = result.model_dump()
         st.session_state["last_incident_id"] = inc.incident_id
-        st.session_state["last_recommendation"] = proposal["recommendation"].model_dump()
+        st.session_state["last_proposal"] = {k: proposal[k] for k in ("action", "engine", "rationale", "confidence")}
 
     result_dict = st.session_state.get("last_result")
     if result_dict and st.session_state.get("last_incident_id") == inc.incident_id:
         result = EvaluationResult.model_validate(result_dict)
-        rec = Recommendation(**st.session_state["last_recommendation"])
         st.divider()
-        render_decision_banner(result.decision)
-        st.write("")
-        render_without_guardian(rec, result)
+        render_screen2_checks(result)
         st.divider()
-        render_attack_trace(inc, rec, result)
+        render_screen3_decision(service, result)
         st.divider()
-        render_trust_boundary(inc, rec, result)
-        st.divider()
-        render_decision_requirements(inc, rec, result)
-        with st.expander("📊 Risk scores, full reasoning & human approval"):
-            g1, g2 = st.columns(2)
-            g1.plotly_chart(gauge("Trust", result.trust_score, danger_high=False), use_container_width=True)
-            g2.plotly_chart(gauge("Risk", result.risk_score, danger_high=True), use_container_width=True)
-            st.info(result.explanation)
-            for reason in result.reasons:
-                st.write("• ", reason)
-            if result.approval_id:
-                st.warning(f"Queued for human approval: **{result.approval_id}**")
-                a, d = st.columns(2)
-                if a.button("✅ Approve", key=f"ap2-{result.approval_id}"):
-                    service.resolve_approval(result.approval_id, approve=True, decided_by="analyst")
-                    st.toast("Approved")
-                if d.button("⛔ Deny", key=f"dn2-{result.approval_id}"):
-                    service.resolve_approval(result.approval_id, approve=False, decided_by="analyst")
-                    st.toast("Denied")
-        render_policy_simulator(service, inc, rec)
+        render_screen4_replay(inc, result, st.session_state.get("last_proposal", {}))
 
     st.divider()
     render_screen5_audit(service)

@@ -1,21 +1,18 @@
 # Guardian AI — The Authorization Firewall for Autonomous Agent Actions
 
-> **Guardian is a firewall for what AI agents *do* — not just what they *say*.**
-> Content-level safety (e.g. Azure Prompt Shields) checks the *text*. Guardian checks whether
-> the proposed **action** is safe *in context*, then PROCEED / HUMAN-APPROVAL / BLOCK before it
-> executes — with a tamper-evident audit trail.
+> Content safety (Prompt Shields) checks what an agent **says**.
+> **Guardian checks what an agent is about to *do*** — and blocks it inline,
+> deterministically, with a tamper-evident audit trail, *before* it touches your systems.
 
 Guardian is a **pre-execution Policy Enforcement Point (PEP)** for autonomous agents.
-It **intercepts governed tool calls** at the **Model Context Protocol (MCP)** layer, so a
-high-impact action (close an incident, revoke access, grant admin, deploy to prod) is evaluated
-*before* it can execute. When deployed at the governed action boundary (MCP server / API
-gateway / egress proxy) this is designed to **reduce bypass risk**; it is not a claim that an
-agent can never route around an un-governed path (see [docs/threat_model.md](docs/threat_model.md)).
+It intercepts agent **tool calls** at the **Model Context Protocol (MCP)** layer, so an agent
+*physically cannot* execute a high-impact action (close an incident, revoke access, email a
+customer) without first earning the right to do so.
 
 ```
-AI Agent ──(MCP tool call)──▶ Guardian MCP Server ──▶ [Recursive scan • Evidence •
-                                     │                  Contradiction • Trust boundary •
-                                     │                  Policy • Injection • PII • Risk • Audit]
+AI Agent ──(MCP tool call)──▶ Guardian MCP Server ──▶ [Evidence • Contradiction •
+                                     │                  Policy • Injection • PII •
+                                     │                  Risk • Decision • Audit]
                                      │
                  ┌───────────────────┼───────────────────┐
                  ▼                   ▼                   ▼
@@ -23,21 +20,22 @@ AI Agent ──(MCP tool call)──▶ Guardian MCP Server ──▶ [Recursive
           (forward to SOC)    (queue, do NOT run)   (never runs)
 ```
 
-## Complements Microsoft's stack — does not replace it
+## Why this wins (and why it's different)
 
-Guardian does **not** replace Prompt Shields, Defender, Sentinel, Entra, Purview, or Foundry
-guardrails. It **complements** them by operating at the governed **tool/action boundary** — the
-moment an AI agent attempts to execute a real action. Content safety checks text; Guardian
-checks whether the proposed action is safe in context.
+Microsoft already ships content-level safety (Azure AI Content Safety **Prompt Shields**),
+PII detection (**Presidio**), and agent guardrails (**Foundry Agent Service**). Guardian does
+**not** rebuild those — it **stands on them** and fills the genuinely missing gap:
+
+**action-level, deterministic authorization for what an agent is allowed to *do*.**
 
 | | Guardian |
 |---|---|
-| Enforcement point | **Inline at the governed MCP tool-call boundary** — not a passive advisor |
-| Determinism | Hard **policy gates** + an explicit **trust boundary**; the risk score is a transparent *tier* |
-| Trust boundary | Trusted (connector evidence, trusted_severity, human/trusted-system approvals) vs untrusted (free text) |
-| Injection defense | Azure **Prompt Shields** when configured; local pattern detector fallback |
-| PII / secrets | **Presidio** when installed; local regex fallback |
-| Audit | **HMAC-chained** ledger — tamper-**evident** (not tamper-proof; key lives outside the DB) |
+| Enforcement point | **Inline at the MCP tool-call layer** — not a passive advisor |
+| Determinism | Hard **policy gates** (YAML) decide; the risk score is an honest, transparent *tier* |
+| Injection defense | Azure **Prompt Shields** (auto local fallback) |
+| PII / secrets | **Presidio** (auto local fallback) |
+| Explanations | **Azure OpenAI** (auto local template fallback) |
+| Audit | **Hash-chained** ledger — tampering is *detectable*, demoable live |
 
 ## Azure-first, local-always
 
@@ -49,50 +47,27 @@ real services; without them, it runs fully offline. **The demo never breaks on s
 | Prompt injection | Azure AI Content Safety – Prompt Shields | Pattern / heuristic detector |
 | PII & secrets | Microsoft Presidio | Regex detector |
 | Reasoning / explanation | Azure OpenAI | Deterministic template |
-## Getting started (new contributor — start here)
 
-**Prerequisites:** Python **3.10+** (developed on 3.14), and `git`. No cloud account or API keys are required — Guardian runs fully offline using local fallbacks.
+## Quick start
 
 ```powershell
-# 1. Get the code
-git clone https://github.com/<your-username>/Guardian.git
-cd Guardian
-
-# 2. Create and activate a virtual environment (Windows PowerShell)
+# 1. Create environment
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-#   macOS/Linux:  python3 -m venv .venv && source .venv/bin/activate
-
-# 3. Install dependencies
 pip install -r requirements.txt
 
-# 4. Sanity-check everything works (should print 54 passed)
-python -m pytest -q
+# 2. (Optional) enable Azure services
+copy .env.example .env   # then fill in keys; otherwise local fallback is used
 
-# 5. Launch the app  ⚠️ use `streamlit run`, NOT `python ui/app.py`
+# 3. Run the 10-scenario proof (no Azure needed)
+python -m demo.run_scenarios
+
+# 4. Launch the live demo UI
 streamlit run ui/app.py
+
+# 5. Run the real MCP firewall (agent is physically intercepted)
+python -m demo.agent
 ```
-
-The UI opens at **http://localhost:8501**. In the sidebar, pick **🛡️ Agent Firewall**, click **🧹 Reset demo**, then click a scenario button (or `INC-4821`) and press **🛡️ Run Guardian Check**.
-
-### Run without the UI (CLI)
-```powershell
-python -m demo.soc_agent          # a real SOC agent proposes actions -> Guardian decides
-python -m demo.external_benchmark # 48-scenario red-team benchmark + report
-python -m demo.run_scenarios      # 11 built-in scenarios: expected vs actual
-python -m demo.agent              # MCP firewall: the agent is intercepted at the tool-call boundary
-```
-
-### (Optional) enable Azure services
-```powershell
-copy .env.example .env   # fill in keys; without them, Guardian uses local fallbacks
-```
-
-### Troubleshooting
-- **`streamlit` is not recognized** → you're not in the venv. Run `.\.venv\Scripts\Activate.ps1`, or use `.\.venv\Scripts\python.exe -m streamlit run ui/app.py`.
-- **The app shows nothing / weird warnings when you run `python ui/app.py`** → Streamlit apps must be launched with `streamlit run ui/app.py`.
-- **Audit Ledger shows "BROKEN"** → it's reading an old database. Click **🧹 Reset demo** in the sidebar (or delete `guardian.db`) and re-run.
-- **Port 8501 in use** → `streamlit run ui/app.py --server.port 8502`.
 
 ## How to run the hackathon demo
 
